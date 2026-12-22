@@ -42,5 +42,6 @@ export function apply(ctx: Context): void {
     ...pageSpec,
     group: SETTINGS_PAGE_GROUPS.agent,
     requiresPin: true,
+    pinnedByDefault: true,
   })
 }
