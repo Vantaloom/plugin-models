@@ -1,0 +1,26 @@
+{
+  "id": "core.model-gateway",
+  "name": "模型渠道",
+  "summary": "多协议模型渠道与模型目录管理",
+  "description": "管理模型渠道，把智能体的请求转给对应的渠道，按设置重试，同步模型目录。",
+  "hasSettings": true,
+  "locked": true,
+  "defaultEnabled": true,
+  "program": "models",
+  "routes": [
+    "/vantaloom.plugins.model_gateway.v1.ModelGatewayService/",
+    "/v3/llm-proxy/"
+  ],
+  "provides": [
+    "model-gateway"
+  ],
+  "optionalInject": [
+    "network.proxy",
+    "web.search",
+    "vmh.cloud"
+  ],
+  "frontend": {
+    "entry": "web/index.mjs",
+    "css": "web/style.css"
+  }
+}

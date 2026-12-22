@@ -1,0 +1,11 @@
+{
+  "name": "vantaloom-plugin-models",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "icons": "node scripts/model-icons.mjs"
+  },
+  "dependencies": {
+    "@lobehub/icons": "^6.21.0"
+  }
+}

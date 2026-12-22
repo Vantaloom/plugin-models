@@ -1,0 +1,15 @@
+{
+  "id": "builtin.llm-openai",
+  "name": "OpenAI 协议",
+  "summary": "OpenAI Chat 与 Responses 接口",
+  "description": "按 OpenAI 的 Chat Completions 和 Responses 接口请求模型，支持 HTTP 与 WebSocket。",
+  "locked": false,
+  "defaultEnabled": true,
+  "program": "models",
+  "routes": [],
+  "provides": [
+    "llm.dialect.openai-v1",
+    "llm.dialect.openai-chat",
+    "llm.dialect.openai-responses"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "official.models",
+  "kind": "suite",
+  "name": "模型",
+  "version": "3.2.0",
+  "api": "1.1",
+  "publisher": "Vantaloom",
+  "official": true,
+  "category": "channel",
+  "summary": "连接大模型",
+  "description": "模型渠道和路由网关，以及 OpenAI、Anthropic 两种协议。别的协议是单独的插件，装上后网关自动识别。",
+  "permissions": [
+    "network"
+  ],
+  "plugins": [
+    "core.model-gateway",
+    "builtin.llm-openai",
+    "builtin.llm-anthropic"
+  ]
+}
