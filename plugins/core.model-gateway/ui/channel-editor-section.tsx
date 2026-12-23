@@ -493,7 +493,10 @@ export function ChannelEditorSection({
           {channel.lastPullError ? (
             <ChannelRow className="justify-start gap-2 text-label text-warning-ink">
               <AlertTriangleIcon className="size-4 shrink-0" />
-              <span className="min-w-0 flex-1 break-all">{channel.lastPullError}</span>
+              <div className="min-w-0 flex-1" role="alert">
+                <p className="font-medium">{_t("channels.pullFailed")}</p>
+                <p className="text-muted-foreground">{_t("channels.pullHint")}</p>
+              </div>
             </ChannelRow>
           ) : null}
 

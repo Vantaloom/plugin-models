@@ -251,6 +251,24 @@ func TestRetryBackoffDurationsAndRetryAfter(t *testing.T) {
 	}
 }
 
+func TestRetryBudgetsAndStop(t *testing.T) {
+	for _, n := range []uint32{0, 3, 8} {
+		gw, hits := channelGateway(t, 0)
+		setGlobalRetry(t, gw, fastRetries(n))
+		_, err := gw.Generate(t.Context(), textRequest("ch_a::m1"))
+		if err == nil || hits["m1"].Load() != int32(n+1) || hits["m2"].Load() != 0 {
+			t.Fatalf("budget %d, got %d requests", n, hits["m1"].Load())
+		}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	timer := time.AfterFunc(10*time.Millisecond, cancel)
+	defer timer.Stop()
+	if err := sleepCtx(ctx, time.Minute); err != context.Canceled {
+		t.Fatalf("stop: %v", err)
+	}
+}
+
 func TestRetryThousand(t *testing.T) {
 	gw, _ := channelGateway(t, 0)
 	setGlobalRetry(t, gw, fastRetries(1000))

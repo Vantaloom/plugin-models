@@ -71,11 +71,14 @@ export function DecisionModelPanel({ model, channelId, onChange, onClose, onRena
           {busy ? "…" : _t("decision.probe")}
         </Button>
       </div>
-      {error && <div role="alert" className="text-label text-destructive">{error}</div>}
-      {result && <div aria-live="polite">
+      {(error || (result && !result.ok)) && <div role="alert" className="space-y-1 rounded-lg border border-warning/40 bg-warning/5 p-3 text-label">
+        <p className="font-medium">{_t("decision.failed")}</p>
+        <p className="text-muted-foreground">{_t("decision.hint")}</p>
+      </div>}
+      {result?.ok && <div aria-live="polite">
         <div className="text-label text-muted-foreground">{_t("decision.result", { ms: String(result.totalMs) })}</div>
         <pre className="max-h-48 overflow-auto whitespace-pre-wrap text-label">
-          {result.ok ? result.outputText : result.errorSummary || result.errorCode}
+          {result.outputText}
         </pre>
       </div>}
     </section>

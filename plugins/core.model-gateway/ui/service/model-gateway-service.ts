@@ -41,6 +41,8 @@ class ModelGatewayNodeStore implements ModelGatewayFrontendService {
   private readonly listeners = new Set<() => void>()
 
   private dialectRevision = 0
+  private appliedDialects = 0
+  private snapshotRevision = 0
   private refreshQueued = false
   private syncedKey: string | null = null
   private dialectList: readonly DialectDescriptor[] = EMPTY_DIALECTS
@@ -190,7 +192,8 @@ class ModelGatewayNodeStore implements ModelGatewayFrontendService {
     try {
       const revision = ++this.dialectRevision
       const dialects = await this.client.fetchDialects()
-      if (this.accountEpoch !== epoch || revision !== this.dialectRevision) return
+      if (this.accountEpoch !== epoch || revision <= this.appliedDialects) return
+      this.appliedDialects = revision
       this.dialectList = dialects
       this.recomputeChatModels()
       this.emit()
@@ -203,6 +206,7 @@ class ModelGatewayNodeStore implements ModelGatewayFrontendService {
     if (!this.client.isConnectV1()) return
     if (this.loadingInitial) { this.refreshQueued = true; return }
     const revision = ++this.dialectRevision
+    const snapshot = ++this.snapshotRevision
     const epoch = this.accountEpoch
     if (!this.initialLoaded) {
       this.loadingInitial = true
@@ -210,8 +214,12 @@ class ModelGatewayNodeStore implements ModelGatewayFrontendService {
     }
     try {
       const snap = await this.client.fetchFullSnapshot()
-      if (this.accountEpoch !== epoch) return
-      if (revision === this.dialectRevision) this.dialectList = snap.dialects
+      if (this.accountEpoch !== epoch || snapshot !== this.snapshotRevision) return
+      // A later, failed dialect-only refresh must not discard this usable snapshot.
+      if (revision > this.appliedDialects) {
+        this.appliedDialects = revision
+        this.dialectList = snap.dialects
+      }
       this.channelList = snap.channels
       this.recomputeChatModels()
       this.catStatus = snap.catalogStatus
@@ -221,6 +229,7 @@ class ModelGatewayNodeStore implements ModelGatewayFrontendService {
       this.totals = snap.totals
       this.loadError = null
     } catch (err) {
+      if (this.accountEpoch !== epoch || snapshot !== this.snapshotRevision) return
       const msg = err instanceof Error ? err.message : String(err)
       this.loadError = msg
       console.error(`[model-gateway:${this.nodeId}] refresh failed:`, err)

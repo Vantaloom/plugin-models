@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"math/rand/v2"
 	"strings"
 	"time"
 
@@ -104,6 +105,11 @@ func (p *retryPolicy) decide(a attemptFailure) failureDecision {
 			d.note = fmt.Sprintf("Retry-After %s is over the %s cap", ra, p.maxInterval)
 		} else {
 			d.retrySameTarget = true
+			// Spread concurrent retries without extending the configured maximum
+			// or shortening the server's requested minimum. Fixed waits stay exact.
+			if !p.fixed && wait >= time.Second {
+				wait -= time.Duration(rand.Int64N(int64(wait / 5)))
+			}
 			d.wait = max(wait, ra)
 			return d
 		}

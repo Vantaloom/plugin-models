@@ -1,5 +1,6 @@
 import * as React from "react"
-import { AlertTriangleIcon, PlusIcon, RefreshCwIcon } from "lucide-react"
+import { PlusIcon } from "lucide-react"
+import { PluginCrashCard } from "@vantaloom/plugin-sdk/shared/plugin-crash-card"
 
 import { Button } from "@vantaloom/ui/components/button"
 import { toast } from "@vantaloom/ui/components/sonner"
@@ -16,6 +17,7 @@ import { RetrySettingsCard } from "./retry-settings-card"
 const selectDialects = (s: ReturnType<typeof useModelGateway>) => s.dialects()
 const selectChannels = (s: ReturnType<typeof useModelGateway>) => s.channels()
 const selectLoadError = (s: ReturnType<typeof useModelGateway>) => s.lastLoadError?.() ?? null
+const selectLoading = (s: ReturnType<typeof useModelGateway>) => s.isInitialLoading()
 
 export function ModelChannelsSettingsPage() {
   const _t = useT(NS)
@@ -23,10 +25,13 @@ export function ModelChannelsSettingsPage() {
   const dialects = useModelGatewayValue(selectDialects)
   const channels = useModelGatewayValue(selectChannels)
   const loadError = useModelGatewayValue(selectLoadError)
+  const loading = useModelGatewayValue(selectLoading)
+  const unavailable = !!loadError || !dialects.length
   const proxySnap = useNetworkProxySnapshot()
 
   const handleCreateChannel = async () => {
-    const defaultDialect = dialects[0]?.dialectId || "openai-v1"
+    const defaultDialect = dialects[0]?.dialectId
+    if (!defaultDialect || unavailable) return
     const name = _t("channel.defaultNewName", { n: String(channels.length + 1) })
     try {
       await svc.upsertChannel({
@@ -64,6 +69,7 @@ export function ModelChannelsSettingsPage() {
               type="button"
               size="xs"
               variant="ghost"
+              disabled={unavailable || loading}
               onClick={() => void handleCreateChannel()}
             >
               <PlusIcon />
@@ -73,25 +79,12 @@ export function ModelChannelsSettingsPage() {
         </div>
 
         <div className="flex flex-col">
-          {loadError ? (
-            <div className="flex min-h-12 items-center justify-between gap-3 border-b border-border bg-destructive/10 px-4 py-2 text-label text-destructive last:border-b-0">
-              <div className="flex min-w-0 items-center gap-2">
-                <AlertTriangleIcon className="size-4 shrink-0" />
-                <span className="truncate">{loadError}</span>
-              </div>
-              <Button
-                type="button"
-                size="xs"
-                variant="ghost"
-                onClick={() => void svc.refresh()}
-              >
-                <RefreshCwIcon />
-                {_t("channels.retryLoad")}
-              </Button>
-            </div>
-          ) : null}
-
-          {channels.length === 0 ? (
+          {loading ? <p role="status" className="p-4 text-body text-muted-foreground">{_t("channels.loading")}</p> : unavailable ? (
+            <PluginCrashCard className="max-w-none p-3"
+              title={_t(loadError ? "channels.unavailable" : "channels.missing")}
+              detail={_t(loadError ? "channels.retryHint" : "channels.hint")}
+              retryLabel={_t("channels.retryLoad")} onRetry={() => void svc.refresh()} />
+          ) : channels.length === 0 ? (
             <div className="flex min-h-12 items-center justify-center border-b border-border px-4 py-2 text-body text-muted-foreground last:border-b-0">
               {_t("channels.empty")}
             </div>

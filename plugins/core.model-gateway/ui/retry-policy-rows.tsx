@@ -94,7 +94,11 @@ export function RetryPolicyRows({
   return (
     <>
       <SettingsRow>
-        <SettingsRowLabel>{_t("retry.maxRetries")}</SettingsRowLabel>
+        <div className="min-w-0 space-y-1 py-2">
+          <SettingsRowLabel>{_t("retry.maxRetries")}</SettingsRowLabel>
+          <p className="text-label text-muted-foreground">{_t("retry.budget", { count: policy.maxRetries + 1 })}</p>
+          {policy.maxRetries >= 100 && <p className="text-label text-warning-ink">{_t("retry.cost")}</p>}
+        </div>
         <div className="flex shrink-0 items-center gap-2">
           <NumberInput
             aria-label={_t("retry.maxRetries")}
