@@ -341,7 +341,8 @@ func (h *Handler) ServeLLMProxyHTTP(w http.ResponseWriter, r *http.Request) {
 
 // writeInboundSSEErrorFrame reports a failure after the stream started, in the client's protocol: Anthropic `error`
 // event, Responses `response.failed` (with id and status, `error.code` by class so Codex tells fatal / compact / retry
-// apart), Chat `{"error":…}` data frame.
+// apart), Chat `{"error":…}` data frame. Chat has no event for it, and a client that passes over the frame takes half an
+// answer for a whole one: when trying again may help, the connection breaks behind it as the upstream's did.
 func writeInboundSSEErrorFrame(w http.ResponseWriter, flusher http.Flusher, inboundDialect string, class llmwire.FailureClass, msg, responseID string) {
 	if strings.TrimSpace(msg) == "" {
 		msg = "上游流在完成前中断 / upstream stream interrupted before completion"
@@ -391,6 +392,9 @@ func writeInboundSSEErrorFrame(w http.ResponseWriter, flusher http.Flusher, inbo
 	_, _ = w.Write(frame)
 	if flusher != nil {
 		flusher.Flush()
+	}
+	if info.Retryable && !isAnthropicInbound(inboundDialect) && inboundDialect != "openai-responses" {
+		panic(http.ErrAbortHandler)
 	}
 }
 
