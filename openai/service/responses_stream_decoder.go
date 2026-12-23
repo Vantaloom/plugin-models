@@ -78,6 +78,7 @@ type responsesDecoder struct {
 	toolAcc              llmwire.ToolCallAccumulator
 	itemIDToOutIndex     map[string]int
 	startedTools         map[int]bool
+	missingPrefix        map[int]bool
 	doneItems            map[int]json.RawMessage
 	emittedRedacted      map[string]bool
 	emittedNativeIdx     map[int]bool
@@ -95,6 +96,7 @@ func newResponsesDecoder(fallbackModel string, emit func(ch *mgv1.CanonicalStrea
 		StopReason:           mgv1.CanonicalStopReason_CANONICAL_STOP_REASON_END_TURN,
 		itemIDToOutIndex:     make(map[string]int),
 		startedTools:         make(map[int]bool),
+		missingPrefix:        make(map[int]bool),
 		doneItems:            make(map[int]json.RawMessage),
 		emittedRedacted:      make(map[string]bool),
 		emittedNativeIdx:     make(map[int]bool),
@@ -291,7 +293,23 @@ func (d *responsesDecoder) ProcessEvent(eventTypeHint string, rawData []byte) er
 			}
 			outIdx := d.resolveOutIndex(ev.OutputIndex, ev.ItemID)
 			isCustom := evType == "response.custom_tool_call_input.delta"
-			s := d.toolAcc.MergeDelta(outIdx, ev.CallID, ev.ItemID, ev.Name, ev.Delta, isCustom, "", "")
+			// Some relays omit the first argument fragment. A streamed suffix
+			// cannot be retracted. Wait for the authoritative object in done.
+			s := d.toolAcc.MergeDelta(outIdx, ev.CallID, ev.ItemID, ev.Name, "", isCustom, "", "")
+			if s.Completed || d.missingPrefix[outIdx] {
+				return nil
+			}
+			if !isCustom && !s.IsCustomFreeform && s.ArgsBuf.Len() == 0 {
+				first := strings.TrimSpace(ev.Delta)
+				if first == "" {
+					return nil
+				}
+				if first[0] != '{' {
+					d.missingPrefix[outIdx] = true
+					return nil
+				}
+			}
+			d.toolAcc.MergeDelta(outIdx, ev.CallID, ev.ItemID, ev.Name, ev.Delta, isCustom, "", "")
 			if !d.startedTools[outIdx] && s.Name != "" {
 				d.startedTools[outIdx] = true
 				d.Yielded = true
@@ -323,6 +341,9 @@ func (d *responsesDecoder) ProcessEvent(eventTypeHint string, rawData []byte) er
 		fullArgs := ev.Arguments
 		if isCustom {
 			fullArgs = ev.Input
+		}
+		if !d.acceptFinalArgs(outIdx, fullArgs) {
+			return nil
 		}
 		s, missingSuffix := d.toolAcc.CompleteAt(outIdx, ev.CallID, ev.ItemID, ev.Name, fullArgs, isCustom)
 		if !d.startedTools[outIdx] && s.Name != "" {
@@ -386,6 +407,17 @@ func (d *responsesDecoder) ProcessEvent(eventTypeHint string, rawData []byte) er
 		return d.parseErrorFrame(ev.Status, ev.Code, ev.Message, ev.Headers, ev.Error)
 	}
 	return nil
+}
+
+func (d *responsesDecoder) acceptFinalArgs(index int, args string) bool {
+	if !d.missingPrefix[index] {
+		return true
+	}
+	if !strings.HasPrefix(strings.TrimSpace(args), "{") || !json.Valid([]byte(args)) {
+		return false
+	}
+	delete(d.missingPrefix, index)
+	return true
 }
 
 func (d *responsesDecoder) processFinalizedOutputItem(outIdx int, rawItem json.RawMessage) error {
@@ -470,6 +502,9 @@ func (d *responsesDecoder) processFinalizedOutputItem(outIdx int, rawItem json.R
 			fullArgs = item.Input
 		}
 		callID := defaultIfEmpty(item.CallID, item.ID)
+		if !d.acceptFinalArgs(outIdx, fullArgs) {
+			return nil
+		}
 		s, missingSuffix := d.toolAcc.CompleteAt(outIdx, callID, item.ID, item.Name, fullArgs, isCustom)
 		if !d.startedTools[outIdx] && s.Name != "" {
 			if err := d.ensureStarted("", ""); err != nil {
@@ -652,6 +687,10 @@ func (d *responsesDecoder) handleTerminalResponse(evType string, rawResp json.Ra
 		if err := d.processFinalizedOutputItem(idx, rawItem); err != nil {
 			return err
 		}
+	}
+
+	if len(d.missingPrefix) > 0 {
+		return errors.New("上游缺少工具参数开头，结束时没有返回完整 JSON。请重试或检查渠道的 Responses 流式输出。")
 	}
 
 	if r.Usage != nil {
