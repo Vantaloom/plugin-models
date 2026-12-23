@@ -503,8 +503,9 @@ func buildAnthropicPayload(
 				betas = append(betas, "compact-2026-01-12")
 			}
 		} else if canon.GetContextManagementJson() != "" {
-			var cm any
-			if json.Unmarshal([]byte(canon.GetContextManagementJson()), &cm) == nil {
+			// Responses compaction policies are a list, not Messages edits.
+			var cm map[string]json.RawMessage
+			if json.Unmarshal([]byte(canon.GetContextManagementJson()), &cm) == nil && cm != nil {
 				body["context_management"] = cm
 				betas = append(betas, "context-management-2025-06-27")
 				if strings.Contains(canon.GetContextManagementJson(), "compact_20260112") {

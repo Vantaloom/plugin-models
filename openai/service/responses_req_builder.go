@@ -732,8 +732,10 @@ func buildResponsesPayload(
 	}
 
 	if canon.GetContextManagementJson() != "" && !isCodex && !forInputTokens {
-		var cm any
-		if json.Unmarshal([]byte(canon.GetContextManagementJson()), &cm) == nil {
+		// Messages uses an edits object. Only Responses' own list of policies
+		// belongs here. Clearing Claude thinking has no Responses equivalent.
+		var cm []json.RawMessage
+		if json.Unmarshal([]byte(canon.GetContextManagementJson()), &cm) == nil && cm != nil {
 			body["context_management"] = cm
 		}
 	}

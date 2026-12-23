@@ -24,6 +24,7 @@ func decodeResponsesInbound(raw []byte) (*mgv1.CanonicalGenerateRequest, bool, e
 		Store              *bool             `json:"store"`
 		PreviousResponseID string            `json:"previous_response_id"`
 		Conversation       json.RawMessage   `json:"conversation"`
+		ContextManagement  json.RawMessage   `json:"context_management"`
 		MaxOutputTokens    uint32            `json:"max_output_tokens"`
 		Temperature        *float64          `json:"temperature"`
 		TopP               *float64          `json:"top_p"`
@@ -57,21 +58,22 @@ func decodeResponsesInbound(raw []byte) (*mgv1.CanonicalGenerateRequest, bool, e
 	}
 
 	canon := &mgv1.CanonicalGenerateRequest{
-		Model:                body.Model,
-		MaxOutputTokens:      body.MaxOutputTokens,
-		Temperature:          body.Temperature,
-		TopP:                 body.TopP,
-		PreviousResponseId:   body.PreviousResponseID,
-		StreamId:             body.StreamID,
-		Generate:             body.Generate,
-		Store:                body.Store,
-		Truncation:           body.Truncation,
-		Include:              body.Include,
-		PromptCacheKey:       body.PromptCacheKey,
-		PromptCacheRetention: normalizeCacheRetention(body.PromptCacheRet),
-		SafetyIdentifier:     body.SafetyIdentifier,
-		ParallelToolCalls:    body.ParallelToolCalls,
-		Metadata:             body.Metadata,
+		Model:                 body.Model,
+		MaxOutputTokens:       body.MaxOutputTokens,
+		Temperature:           body.Temperature,
+		TopP:                  body.TopP,
+		PreviousResponseId:    body.PreviousResponseID,
+		StreamId:              body.StreamID,
+		Generate:              body.Generate,
+		Store:                 body.Store,
+		Truncation:            body.Truncation,
+		Include:               body.Include,
+		PromptCacheKey:        body.PromptCacheKey,
+		PromptCacheRetention:  normalizeCacheRetention(body.PromptCacheRet),
+		SafetyIdentifier:      body.SafetyIdentifier,
+		ParallelToolCalls:     body.ParallelToolCalls,
+		Metadata:              body.Metadata,
+		ContextManagementJson: string(body.ContextManagement),
 	}
 	if len(body.Conversation) > 0 {
 		var convStr string
