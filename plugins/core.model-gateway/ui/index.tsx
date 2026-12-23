@@ -15,7 +15,7 @@ import {
 import { registerMessages, t } from "@vantaloom/plugin-sdk/shared/i18n"
 
 import { MODEL_GATEWAY_SERVICE } from "./modules/model-gateway/api"
-import { MESSAGES, NS, PROTOCOL_NAMES } from "./i18n"
+import { MESSAGES, NS } from "./i18n"
 import { LiveModelGatewayService } from "./service/model-gateway-service"
 import { ModelChannelsSettingsPage } from "./settings-page"
 
@@ -23,8 +23,7 @@ export const inject = ["backend", "ui"]
 export const provides = [MODEL_GATEWAY_SERVICE]
 
 export function apply(ctx: Context): void {
-  ctx.effect(() => registerMessages(NS, MESSAGES, "core.model-gateway"))
-  for (const [id, messages] of Object.entries(PROTOCOL_NAMES)) ctx.effect(() => registerMessages(`names:${id}`, messages, id))
+  ctx.effect(() => registerMessages(NS, MESSAGES))
   new LiveModelGatewayService(ctx)
 
   const pageSpec: SettingsPageEntry = {

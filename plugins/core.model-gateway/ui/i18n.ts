@@ -14,7 +14,6 @@ export const MESSAGES = {
     "decision.result": "判定结果 · {ms} ms",
     "decision.restore": "恢复渠道协议",
     "plugin.name": "模型渠道",
-    "plugin.summary": "多协议模型渠道与模型目录管理",
     "settings.description": "多协议模型渠道与模型目录管理",
     "catalog.title": "模型目录",
     "catalog.metaBundled": "{count} 基准模型",
@@ -176,7 +175,6 @@ export const MESSAGES = {
     "decision.result": "Result · {ms} ms",
     "decision.restore": "Use channel protocol",
     "plugin.name": "Model Channels",
-    "plugin.summary": "Multi-protocol model channels and catalog metadata",
     "settings.description": "Multi-protocol model channels and catalog metadata",
     "catalog.title": "Model Catalog",
     "catalog.metaBundled": "{count} baseline models",
@@ -326,15 +324,3 @@ export const MESSAGES = {
     "error.disconnected": "Backend runtime is disconnected; model channel mutations are unavailable",
   },
 } as const
-
-/** 这个包里没有界面的两个协议插件：已安装插件页显示的名字和一句话。 */
-export const PROTOCOL_NAMES = {
-  "builtin.llm-openai": {
-    zh: { "plugin.name": "OpenAI 协议", "plugin.summary": "OpenAI Chat 与 Responses 接口" },
-    en: { "plugin.name": "OpenAI protocol", "plugin.summary": "OpenAI Chat and Responses APIs" },
-  },
-  "builtin.llm-anthropic": {
-    zh: { "plugin.name": "Anthropic 协议", "plugin.summary": "Anthropic Messages 接口" },
-    en: { "plugin.name": "Anthropic protocol", "plugin.summary": "Anthropic Messages API" },
-  },
-}

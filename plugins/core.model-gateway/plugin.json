@@ -3,6 +3,13 @@
   "name": "模型渠道",
   "summary": "多协议模型渠道与模型目录管理",
   "description": "管理模型渠道，把智能体的请求转给对应的渠道，按设置重试，同步模型目录。",
+  "translations": {
+    "en": {
+      "name": "Model channels",
+      "summary": "Model channels of several protocols and the model catalog",
+      "description": "Manages model channels, passes the requests of agents to the right one, retries as configured and keeps the model catalog in sync."
+    }
+  },
   "hasSettings": true,
   "locked": true,
   "defaultEnabled": true,

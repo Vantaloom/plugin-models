@@ -3,6 +3,13 @@
   "name": "Anthropic 协议",
   "summary": "Anthropic Messages 接口",
   "description": "按 Anthropic 的 Messages 接口请求模型，支持自适应思考。",
+  "translations": {
+    "en": {
+      "name": "Anthropic protocol",
+      "summary": "The Anthropic Messages API",
+      "description": "Calls models over the Anthropic Messages API, with adaptive thinking."
+    }
+  },
   "locked": false,
   "defaultEnabled": true,
   "program": "models",
