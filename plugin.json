@@ -2,7 +2,7 @@
   "id": "official.models",
   "kind": "suite",
   "name": "模型",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "api": "1.1",
   "publisher": "Vantaloom",
   "official": true,
