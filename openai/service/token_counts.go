@@ -42,14 +42,59 @@ type tokenMeasurement struct {
 	expires time.Time
 }
 
+func countScope(endpoint string, header http.Header, target *mgv1.DialectUpstreamTarget) ([32]byte, error) {
+	identity, err := json.Marshal([]any{endpoint, header, target.GetOutboundProxyUrl(), target.GetRouteId(), target.GetUpstreamModel()})
+	if err != nil {
+		return [32]byte{}, err
+	}
+	return sha256.Sum256(identity), nil
+}
+
+// Token probes share the account's request quota. Respect the Retry-After
+// observed by generation, even when a successful probe was already in flight.
+func (c *tokenCounts) limitProbes(target *mgv1.DialectUpstreamTarget, vendor VendorKind, apiKey string, retryAfterMs uint32) {
+	if retryAfterMs == 0 {
+		return
+	}
+	h := make(http.Header)
+	h.Set("Content-Type", "application/json")
+	applyResponsesHeaders(h, target, apiKey, vendor, false)
+	scope, err := countScope(resolveResponsesHTTPURL(target.GetBaseUrl(), vendor, "/input_tokens", target), h, target)
+	if err != nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.recordWait(scope, retryAfterMs)
+}
+
+// Caller holds mu.
+func (c *tokenCounts) recordWait(scope [32]byte, ms uint32) {
+	now := time.Now()
+	for k, until := range c.wait {
+		if !now.Before(until) {
+			delete(c.wait, k)
+		}
+	}
+	if ms == 0 {
+		return
+	}
+	if c.wait == nil {
+		c.wait = make(map[[32]byte]time.Time)
+	}
+	until := now.Add(time.Duration(ms) * time.Millisecond)
+	if until.After(c.wait[scope]) {
+		c.wait[scope] = until
+	}
+}
+
 type finishCount func(tokens *uint64, retryAfterMs uint32)
 
 func (c *tokenCounts) begin(ctx context.Context, req *http.Request, target *mgv1.DialectUpstreamTarget, payload []byte, cacheable bool) (*uint64, finishCount, error) {
-	identity, err := json.Marshal([]any{req.URL.String(), req.Header, target.GetOutboundProxyUrl(), target.GetRouteId(), target.GetUpstreamModel()})
+	scope, err := countScope(req.URL.String(), req.Header, target)
 	if err != nil {
 		return nil, nil, err
 	}
-	scope := sha256.Sum256(identity)
 	body := sha256.Sum256(payload)
 	var key [64]byte
 	copy(key[:32], scope[:])
@@ -57,7 +102,6 @@ func (c *tokenCounts) begin(ctx context.Context, req *http.Request, target *mgv1
 	c.mu.Lock()
 	if c.queues == nil {
 		c.queues = make(map[[32]byte]*countQueue)
-		c.wait = make(map[[32]byte]time.Time)
 		c.results = make(map[[64]byte]tokenMeasurement)
 	}
 	queue := c.queues[scope]
@@ -98,15 +142,7 @@ func (c *tokenCounts) begin(ctx context.Context, req *http.Request, target *mgv1
 		defer release()
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		now := time.Now()
-		for k, until := range c.wait {
-			if !now.Before(until) {
-				delete(c.wait, k)
-			}
-		}
-		if retryAfterMs > 0 {
-			c.wait[scope] = now.Add(time.Duration(retryAfterMs) * time.Millisecond)
-		}
+		c.recordWait(scope, retryAfterMs)
 		if cacheable && tokens != nil {
 			if len(c.results) >= 512 {
 				var oldest [64]byte
@@ -118,7 +154,7 @@ func (c *tokenCounts) begin(ctx context.Context, req *http.Request, target *mgv1
 				}
 				delete(c.results, oldest)
 			}
-			c.results[key] = tokenMeasurement{*tokens, now.Add(5 * time.Minute)}
+			c.results[key] = tokenMeasurement{*tokens, time.Now().Add(5 * time.Minute)}
 		}
 	}, nil
 }

@@ -63,7 +63,8 @@ type failureDecision struct {
 	// The rule that decided, for the log ("always-retry status 400").
 	rule string
 	// Why there is no retry when that is not obvious from the class, for the log.
-	note string
+	note              string
+	retryAfterOverCap time.Duration
 }
 
 // decide is the single retry / failover / breaker decision. Order (L79 做法 §2): stream already started → the
@@ -102,6 +103,7 @@ func (p *retryPolicy) decide(a attemptFailure) failureDecision {
 		wait := p.backoff(a.sameTargetRetries)
 		ra := time.Duration(a.retryAfterMs) * time.Millisecond
 		if p.maxInterval > 0 && ra > p.maxInterval {
+			d.retryAfterOverCap = ra
 			d.note = fmt.Sprintf("Retry-After %s is over the %s cap", ra, p.maxInterval)
 		} else {
 			d.retrySameTarget = true

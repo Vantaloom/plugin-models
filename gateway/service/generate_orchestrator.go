@@ -214,11 +214,14 @@ func (h *Handler) executeRoutedStream(
 			logFailedAttempt(route.RouteID, cand.target.TargetID, policy.scope, attempts.count(), class, res.failure, decision, res.reason)
 
 			message := attempts.describe(res.reason)
+			if after := decision.retryAfterOverCap; after > 0 && !decision.failover {
+				message = fmt.Sprintf("上游要求等待 %s，超过设定的 %s，本次已停止重试。可在模型渠道的自动重试中将等待间隔上限调到至少 %d ms。 / Retry-After %s exceeds the %s cap. To allow this retry, increase the channel retry interval cap to at least %d ms.\n%s", after, policy.maxInterval, after.Milliseconds(), after, policy.maxInterval, after.Milliseconds(), message)
+			}
 			if policy.invalid != nil {
 				message += "（重试设置无效，未重试 / retry settings invalid, not retried: " + policy.invalid.Error() + "）"
 			}
 			lastErr = newUpstreamFailureError(res.failure, message, attempts.count())
-			if streamStarted && res.err != nil && attempts.count() == 1 && policy.invalid == nil {
+			if streamStarted && res.err != nil && attempts.count() == 1 && policy.invalid == nil && decision.retryAfterOverCap == 0 {
 				// The stream broke after output reached the client and nothing more is tried: the error as before L79.
 				lastErr = res.err
 			}

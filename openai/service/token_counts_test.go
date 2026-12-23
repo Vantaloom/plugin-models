@@ -97,3 +97,27 @@ func TestTokenCountStatefulInputsAndWaitingCancellation(t *testing.T) {
 		t.Fatal("retained mutable measurements or idle queues")
 	}
 }
+
+func TestGenerationRateLimitStopsQueuedTokenProbes(t *testing.T) {
+	var c tokenCounts
+	target := &mgv1.DialectUpstreamTarget{BaseUrl: "https://test.invalid/v1", RouteId: "one", UpstreamModel: "m", ApiKey: "test"}
+	r := httptest.NewRequest(http.MethodPost, resolveResponsesHTTPURL(target.GetBaseUrl(), VendorOpenAI, "/input_tokens", target), nil)
+	r.Header.Set("Content-Type", "application/json")
+	applyResponsesHeaders(r.Header, target, target.ApiKey, VendorOpenAI, false)
+	c.limitProbes(target, VendorOpenAI, target.ApiKey, 60000)
+	c.limitProbes(target, VendorOpenAI, target.ApiKey, 1000)
+	if _, _, err := c.begin(t.Context(), r, target, []byte("new"), true); connect.CodeOf(err) != connect.CodeResourceExhausted {
+		t.Fatalf("generation limit ignored: %v", err)
+	}
+	for _, deadline := range c.wait {
+		if time.Until(deadline) < time.Second*40 {
+			t.Fatal("shortened a longer wait")
+		}
+	}
+	applyResponsesHeaders(r.Header, target, "second-key", VendorOpenAI, false)
+	_, end, err := c.begin(t.Context(), r, target, []byte("new"), true)
+	if err != nil || end == nil {
+		t.Fatal("a second key is unaffected", err)
+	}
+	end(nil, 0)
+}

@@ -883,6 +883,9 @@ func (h *Handler) streamResponsesHTTP(
 			continue
 		}
 
+		if r.StatusCode == http.StatusTooManyRequests {
+			h.counts.limitProbes(target, vendor, apiKey, llmwire.ParseRetryAfterMs(r.Header))
+		}
 		if (r.StatusCode == 401 || r.StatusCode == 403 || r.StatusCode == 429) && keyIdx+1 < len(keys) {
 			continue
 		}

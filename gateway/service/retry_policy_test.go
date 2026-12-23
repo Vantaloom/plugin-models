@@ -353,6 +353,21 @@ func TestRetrySettingsRejectBadPoliciesAtSave(t *testing.T) {
 // channelGateway: one openai-v1 channel "ch_a" with models m1 and m2; every request fails with a retryable in-body
 // server error until `okAfter` attempts of that model have failed (0 = never succeeds).
 func channelGateway(t *testing.T, okAfter int32) (*Handler, map[string]*atomic.Int32) {
+	return channelGatewayWithDelay(t, okAfter, 0)
+}
+
+func TestRetryAfterLongerThanCapShowsAction(t *testing.T) {
+	gw, hits := channelGatewayWithDelay(t, 0, 60000)
+	p := fastRetries(8)
+	p.MaxIntervalMs = 30000
+	setGlobalRetry(t, gw, p)
+	_, err := gw.Generate(t.Context(), textRequest("ch_a::m1"))
+	if err == nil || !strings.Contains(err.Error(), "60000 ms") || !strings.Contains(err.Error(), "30s") || !strings.Contains(err.Error(), "try again") || hits["m1"].Load() != 1 {
+		t.Fatalf("missing wait and cap: %v", err)
+	}
+}
+
+func channelGatewayWithDelay(t *testing.T, okAfter int32, delay uint32) (*Handler, map[string]*atomic.Int32) {
 	t.Helper()
 	hits := map[string]*atomic.Int32{"m1": {}, "m2": {}}
 	d := startDialectTestClient(t, &syntheticDialectServer{
@@ -364,7 +379,9 @@ func channelGateway(t *testing.T, okAfter int32) (*Handler, map[string]*atomic.I
 				_ = stream.Send(&mgv1.StreamUpstreamResponse{Chunk: &mgv1.CanonicalStreamChunk{Kind: mgv1.StreamChunkKind_STREAM_CHUNK_KIND_TEXT_DELTA, TextDelta: "ok"}})
 				return stream.Send(&mgv1.StreamUpstreamResponse{Chunk: &mgv1.CanonicalStreamChunk{Kind: mgv1.StreamChunkKind_STREAM_CHUNK_KIND_MESSAGE_STOP}})
 			}
-			return stream.Send(&mgv1.StreamUpstreamResponse{UpstreamError: llmwire.InBodyUpstreamError("server_error", "", "try again", false)})
+			upErr := llmwire.InBodyUpstreamError("server_error", "", "try again", false)
+			upErr.RetryAfterMs = delay
+			return stream.Send(&mgv1.StreamUpstreamResponse{UpstreamError: upErr})
 		},
 	})
 	gw, err := NewHandler(t.TempDir(), Options{DirectDialects: map[string]model_gatewayv1connect.LlmDialectServiceClient{"openai-v1": d}})
