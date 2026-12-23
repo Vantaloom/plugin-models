@@ -31,9 +31,9 @@ export function apply(ctx: Context): void {
     id: "model-gateway",
     group: "extensions",
     order: 12,
-    label: t(NS, "plugin.name"),
+    label: () => t(NS, "plugin.name"),
     icon: WaypointsIcon,
-    description: t(NS, "settings.description"),
+    description: () => t(NS, "settings.description"),
     mode: "scroll",
     render: () => <ModelChannelsSettingsPage />,
   }
