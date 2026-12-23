@@ -473,15 +473,17 @@ func TestRetryOverrideBeatsGlobalAndFollowsTheChannel(t *testing.T) {
 
 func TestRetryAfterStreamStartedOnlyWhenEnabled(t *testing.T) {
 	for _, tc := range []struct {
-		name      string
-		enabled   bool
-		toolCall  bool
-		wantHits  int32
-		wantError bool
+		name       string
+		enabled    bool
+		toolCall   bool
+		whitespace bool
+		wantHits   int32
+		wantError  bool
 	}{
 		{name: "off: the partial answer ends with the error", enabled: false, wantHits: 1, wantError: true},
 		{name: "on: the retry is appended", enabled: true, wantHits: 2},
 		{name: "on, but a tool call went out: no retry", enabled: true, toolCall: true, wantHits: 1, wantError: true},
+		{name: "a relay sent a space before response.failed", whitespace: true, wantHits: 2},
 	} {
 		var hits atomic.Int32
 		d := startDialectTestClient(t, &syntheticDialectServer{
@@ -490,12 +492,17 @@ func TestRetryAfterStreamStartedOnlyWhenEnabled(t *testing.T) {
 				n := hits.Add(1)
 				_ = stream.Send(&mgv1.StreamUpstreamResponse{Chunk: &mgv1.CanonicalStreamChunk{Kind: mgv1.StreamChunkKind_STREAM_CHUNK_KIND_MESSAGE_START, MessageId: "m"}})
 				if n == 1 {
-					if tc.toolCall {
+					if tc.whitespace {
+						_ = stream.Send(&mgv1.StreamUpstreamResponse{Chunk: &mgv1.CanonicalStreamChunk{Kind: mgv1.StreamChunkKind_STREAM_CHUNK_KIND_TEXT_DELTA, TextDelta: " "}})
+					} else if tc.toolCall {
 						_ = stream.Send(&mgv1.StreamUpstreamResponse{Chunk: &mgv1.CanonicalStreamChunk{Kind: mgv1.StreamChunkKind_STREAM_CHUNK_KIND_TOOL_CALL_START, ToolCallId: "c1", ToolName: "f"}})
 					} else {
 						_ = stream.Send(&mgv1.StreamUpstreamResponse{Chunk: &mgv1.CanonicalStreamChunk{Kind: mgv1.StreamChunkKind_STREAM_CHUNK_KIND_TEXT_DELTA, TextDelta: "part-"}})
 					}
 					return stream.Send(&mgv1.StreamUpstreamResponse{UpstreamError: llmwire.InBodyUpstreamError("server_error", "", "boom", true)})
+				}
+				if tc.whitespace {
+					_ = stream.Send(&mgv1.StreamUpstreamResponse{Chunk: &mgv1.CanonicalStreamChunk{Kind: mgv1.StreamChunkKind_STREAM_CHUNK_KIND_TEXT_DELTA, TextDelta: "\t"}})
 				}
 				_ = stream.Send(&mgv1.StreamUpstreamResponse{Chunk: &mgv1.CanonicalStreamChunk{Kind: mgv1.StreamChunkKind_STREAM_CHUNK_KIND_TEXT_DELTA, TextDelta: "full"}})
 				return stream.Send(&mgv1.StreamUpstreamResponse{Chunk: &mgv1.CanonicalStreamChunk{Kind: mgv1.StreamChunkKind_STREAM_CHUNK_KIND_MESSAGE_STOP}})
@@ -525,6 +532,9 @@ func TestRetryAfterStreamStartedOnlyWhenEnabled(t *testing.T) {
 		_ = gw.Close()
 		if hits.Load() != tc.wantHits || (err != nil) != tc.wantError || starts != 1 {
 			t.Fatalf("%s: hits=%d err=%v starts=%d", tc.name, hits.Load(), err, starts)
+		}
+		if tc.whitespace && text.String() != "\tfull" {
+			t.Fatalf("leading whitespace from the wrong attempt: %q", text.String())
 		}
 		if tc.enabled && !tc.toolCall && text.String() != "part-full" {
 			t.Fatalf("%s: text %q, want the retry appended", tc.name, text.String())

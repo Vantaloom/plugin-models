@@ -33,6 +33,7 @@ type Handler struct {
 	model_gatewayv1connect.UnimplementedLlmDialectServiceHandler
 	httpClient *http.Client
 	wsPool     *ResponsesWSPool
+	counts     tokenCounts
 }
 
 func NewHandler(hc *http.Client) *Handler {
@@ -321,9 +322,26 @@ func (h *Handler) CountUpstreamTokens(
 		httpReq.Header.Set("Content-Type", "application/json")
 		applyResponsesHeaders(httpReq.Header, target, target.GetApiKey(), vendor, false)
 
+		// Tool discovery may issue dozens of token probes at once. They share
+		// the channel's quota with generation, which must never wait here.
+		// A server-side conversation can gain turns between identical requests.
+		cacheable := payloadMap["conversation"] == nil && payloadMap["previous_response_id"] == nil
+		cached, finish, err := h.counts.begin(ctx, httpReq, target, raw, cacheable)
+		if err != nil {
+			return nil, err
+		}
+		if cached != nil {
+			return connect.NewResponse(&mgv1.CountUpstreamTokensResponse{InputTokens: *cached}), nil
+		}
+		var measured *uint64
+		var retryAfterMs uint32
+		defer func() { finish(measured, retryAfterMs) }()
 		resp, err := h.clientFor(target).Do(httpReq)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("input_tokens request failed: %w", err))
+		}
+		if resp.StatusCode == http.StatusTooManyRequests {
+			retryAfterMs = llmwire.ParseRetryAfterMs(resp.Header)
 		}
 		bodyBytes, rErr := llmwire.ReadHTTPBodyBounded(resp, 1<<20)
 		_ = resp.Body.Close()
@@ -342,8 +360,9 @@ func (h *Handler) CountUpstreamTokens(
 			}
 			return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("invalid input_tokens JSON: %w", err))
 		}
+		measured = parsed.InputTokens
 		return connect.NewResponse(&mgv1.CountUpstreamTokensResponse{
-			InputTokens:      *parsed.InputTokens,
+			InputTokens:      *measured,
 			EstimatedLocally: false,
 		}), nil
 	}

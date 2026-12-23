@@ -18,11 +18,13 @@ import (
 	"vantaloom.dev/sdk/go/plugin"
 )
 
-func isSubstantiveDelta(kind mgv1.StreamChunkKind) bool {
-	switch kind {
-	case mgv1.StreamChunkKind_STREAM_CHUNK_KIND_TEXT_DELTA,
-		mgv1.StreamChunkKind_STREAM_CHUNK_KIND_THINKING_DELTA,
-		mgv1.StreamChunkKind_STREAM_CHUNK_KIND_TOOL_CALL_START,
+func isSubstantiveDelta(ch *mgv1.CanonicalStreamChunk) bool {
+	switch ch.GetKind() {
+	case mgv1.StreamChunkKind_STREAM_CHUNK_KIND_TEXT_DELTA:
+		return strings.TrimSpace(ch.GetTextDelta()) != ""
+	case mgv1.StreamChunkKind_STREAM_CHUNK_KIND_THINKING_DELTA:
+		return strings.TrimSpace(ch.GetThinkingDelta()) != ""
+	case mgv1.StreamChunkKind_STREAM_CHUNK_KIND_TOOL_CALL_START,
 		mgv1.StreamChunkKind_STREAM_CHUNK_KIND_TOOL_CALL_ARGS_DELTA,
 		mgv1.StreamChunkKind_STREAM_CHUNK_KIND_REFUSAL_DELTA,
 		mgv1.StreamChunkKind_STREAM_CHUNK_KIND_AUDIO_DELTA,
@@ -375,7 +377,9 @@ func (h *Handler) runTargetAttempt(
 			}
 			// Buffer pre-commit headers (`MESSAGE_START`, `METADATA`, initial `USAGE`) until first substantive token
 			// arrives so pre-first-token failover stays 100% invisible without dropping initial usage!
-			if !committed && !isSubstantiveDelta(ch.GetKind()) && ch.GetKind() != mgv1.StreamChunkKind_STREAM_CHUNK_KIND_MESSAGE_STOP {
+			// Relays sometimes send a single space before response.failed. Keep
+			// indentation for successful replies but don't expose failed attempts.
+			if !committed && !isSubstantiveDelta(ch) && ch.GetKind() != mgv1.StreamChunkKind_STREAM_CHUNK_KIND_MESSAGE_STOP {
 				bufferedPreCommit = append(bufferedPreCommit, ch)
 				continue
 			}

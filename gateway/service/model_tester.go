@@ -385,7 +385,7 @@ func (h *Handler) TestChannelModel(
 		if ch == nil {
 			continue
 		}
-		if isSubstantiveDelta(ch.GetKind()) {
+		if isSubstantiveDelta(ch) {
 			chunkCount++
 			if ttftMs == 0 {
 				ttftMs = uint32(max(1, (time.Since(start).Microseconds()+500)/1000))
