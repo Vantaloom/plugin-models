@@ -541,7 +541,9 @@ func buildResponsesPayload(
 				"parameters":  schema,
 				"strict":      strictVal,
 			}
-			if t.GetDeferLoading() {
+			// Claude Code discovers deferred tools via its own ToolSearch function.
+			// Expose them directly when translating to Responses.
+			if t.GetDeferLoading() && sameFamily {
 				ft["defer_loading"] = true
 			}
 			tools = append(tools, ft)

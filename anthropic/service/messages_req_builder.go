@@ -220,7 +220,8 @@ func buildAnthropicPayload(
 			} else if t.GetStrict() {
 				tMap["strict"] = true
 			}
-			if t.GetDeferLoading() {
+			// The other protocol’s search tool is not available here.
+			if t.GetDeferLoading() && isAnthropicSource(t.GetSourceDialectId()) {
 				tMap["defer_loading"] = true
 			}
 		}

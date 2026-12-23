@@ -46,3 +46,26 @@ func TestResponsesContextManagement(t *testing.T) {
 		})
 	}
 }
+
+func TestDeferredFunctionIsAvailableAcrossDialects(t *testing.T) {
+	canon, _, err := decodeResponsesInbound([]byte(`{"input":"hi","tools":[{"type":"function","name":"Read","parameters":{"type":"object"},"defer_loading":true},{"type":"tool_search"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, native := range []bool{true, false} {
+		if !native {
+			canon.Tools = canon.Tools[:1]
+			canon.Tools[0].SourceDialectId = "anthropic-v1"
+		}
+		for _, count := range []bool{false, true} {
+			body, err := buildResponsesPayload(canon, &mgv1.DialectUpstreamTarget{}, "gpt-5", VendorOpenAI, llmwire.LearnedQuirks{}, false, false, count)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tool := body["tools"].([]map[string]any)[0]
+			if tool["name"] != "Read" || (tool["defer_loading"] == true) != native {
+				t.Fatalf("native=%v count=%v tool=%v", native, count, tool)
+			}
+		}
+	}
+}

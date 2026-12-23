@@ -404,13 +404,14 @@ func decodeResponsesTools(raws []json.RawMessage) []*mgv1.CanonicalToolDefinitio
 	var out []*mgv1.CanonicalToolDefinition
 	for _, rawT := range raws {
 		var tObj struct {
-			Type        string          `json:"type"`
-			Name        string          `json:"name"`
-			Description string          `json:"description"`
-			Parameters  json.RawMessage `json:"parameters"`
-			Strict      *bool           `json:"strict"`
-			Format      json.RawMessage `json:"format"`
-			Function    *struct {
+			Type         string          `json:"type"`
+			Name         string          `json:"name"`
+			Description  string          `json:"description"`
+			Parameters   json.RawMessage `json:"parameters"`
+			Strict       *bool           `json:"strict"`
+			Format       json.RawMessage `json:"format"`
+			DeferLoading bool            `json:"defer_loading"`
+			Function     *struct {
 				Name        string          `json:"name"`
 				Description string          `json:"description"`
 				Parameters  json.RawMessage `json:"parameters"`
@@ -432,6 +433,7 @@ func decodeResponsesTools(raws []json.RawMessage) []*mgv1.CanonicalToolDefinitio
 				Name:            nm,
 				Description:     desc,
 				InputSchemaJson: string(params),
+				DeferLoading:    tObj.DeferLoading,
 				RawToolJson:     string(rawT),
 			}
 			if st != nil {

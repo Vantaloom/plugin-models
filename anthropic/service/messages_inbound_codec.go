@@ -241,6 +241,7 @@ func (h *Handler) DecodeInboundRequest(
 				Description:     t.Description,
 				InputSchemaJson: string(t.InputSchema),
 				DeferLoading:    t.DeferLoad,
+				SourceDialectId: "anthropic-v1",
 				RawToolJson:     string(rawT),
 			}
 			if t.Strict != nil {
