@@ -7,17 +7,19 @@ import { RetryBackoffMode, RetryRuleKind } from "@vantaloom/contracts"
 
 import { Button } from "@vantaloom/ui/components/button"
 import { Input } from "@vantaloom/ui/components/input"
+import { NumberInput } from "@vantaloom/ui/components/number-input"
 import { OptionSelect } from "@vantaloom/ui/components/option-select"
 import { SettingsRow, SettingsRowLabel } from "@vantaloom/ui/components/settings-card"
 import { toast } from "@vantaloom/ui/components/sonner"
 import { Switch } from "@vantaloom/ui/components/switch"
-import { cn } from "@vantaloom/ui/lib/utils"
 
 import { Hint } from "@vantaloom/plugin-sdk/shared/hint"
 import { useT } from "@vantaloom/plugin-sdk/shared/i18n"
 
 import type { RetryPolicyDraft, RetryRuleDraft } from "./modules/model-gateway/api"
 import { NS } from "./i18n"
+
+const UINT32_MAX = 0xffff_ffff
 
 const RULE_KINDS = [
   RetryRuleKind.HTTP_STATUS,
@@ -94,13 +96,15 @@ export function RetryPolicyRows({
       <SettingsRow>
         <SettingsRowLabel>{_t("retry.maxRetries")}</SettingsRowLabel>
         <div className="flex shrink-0 items-center gap-2">
-          <NumberDraftInput
+          <NumberInput
+            aria-label={_t("retry.maxRetries")}
             value={policy.maxRetries}
-            integer
-            ariaLabel={_t("retry.maxRetries")}
-            onCommit={(n) => save({ maxRetries: n })}
+            min={0}
+            max={UINT32_MAX}
+            unit={_t("retry.timesUnit")}
+            onCommit={(maxRetries) => save({ maxRetries })}
+            className="w-28"
           />
-          <span className="text-label text-muted-foreground">{_t("retry.timesUnit")}</span>
           {policy.maxRetries === 0 ? (
             <span className="rounded-md bg-muted px-1.5 text-caption leading-5 text-muted-foreground">
               {_t("retry.off")}
@@ -135,33 +139,39 @@ export function RetryPolicyRows({
           <span className="text-label text-muted-foreground">
             {exponential ? _t("retry.initialInterval") : _t("retry.fixedInterval")}
           </span>
-          <NumberDraftInput
+          <NumberInput
+            aria-label={exponential ? _t("retry.initialInterval") : _t("retry.fixedInterval")}
             value={policy.initialIntervalMs}
-            integer
-            ariaLabel={exponential ? _t("retry.initialInterval") : _t("retry.fixedInterval")}
-            onCommit={(n) => save({ initialIntervalMs: n })}
+            min={0}
+            max={UINT32_MAX}
+            unit={_t("retry.msUnit")}
+            onCommit={(initialIntervalMs) => save({ initialIntervalMs })}
+            className="w-28"
           />
-          <span className="text-label text-muted-foreground">{_t("retry.msUnit")}</span>
           {exponential ? (
             <>
               <span className="text-label text-muted-foreground">{_t("retry.multiplier")}</span>
-              <NumberDraftInput
+              <NumberInput
+                aria-label={_t("retry.multiplier")}
                 value={policy.backoffMultiplier}
+                min={0}
                 step={0.5}
+                allowDecimal
+                onCommit={(backoffMultiplier) => save({ backoffMultiplier })}
                 className="w-16"
-                ariaLabel={_t("retry.multiplier")}
-                onCommit={(n) => save({ backoffMultiplier: n })}
               />
             </>
           ) : null}
           <span className="text-label text-muted-foreground">{_t("retry.maxInterval")}</span>
-          <NumberDraftInput
+          <NumberInput
+            aria-label={_t("retry.maxInterval")}
             value={policy.maxIntervalMs}
-            integer
-            ariaLabel={_t("retry.maxInterval")}
-            onCommit={(n) => save({ maxIntervalMs: n })}
+            min={0}
+            max={UINT32_MAX}
+            unit={_t("retry.msUnit")}
+            onCommit={(maxIntervalMs) => save({ maxIntervalMs })}
+            className="w-28"
           />
-          <span className="text-label text-muted-foreground">{_t("retry.msUnit")}</span>
         </div>
       </SettingsRow>
 
@@ -187,51 +197,6 @@ export function RetryPolicyRows({
         onSave={(neverRetry) => save({ neverRetry })}
       />
     </>
-  )
-}
-
-/** 数字框：失焦或回车才保存；保存不了（不是数、被后端拒）回到原值。 */
-function NumberDraftInput({
-  value,
-  integer,
-  step,
-  className,
-  ariaLabel,
-  onCommit,
-}: {
-  value: number
-  integer?: boolean
-  step?: number
-  className?: string
-  ariaLabel: string
-  onCommit: (next: number) => Promise<boolean>
-}) {
-  const [draft, setDraft] = React.useState(String(value))
-  React.useEffect(() => setDraft(String(value)), [value])
-  const commit = async () => {
-    const trimmed = draft.trim()
-    if (trimmed === String(value)) return
-    const n = Number(trimmed)
-    if (trimmed === "" || !Number.isFinite(n) || n < 0 || (integer && (!Number.isInteger(n) || n > 0xffff_ffff))) {
-      setDraft(String(value))
-      return
-    }
-    if (!(await onCommit(n))) setDraft(String(value))
-  }
-  return (
-    <Input
-      type="number"
-      min={0}
-      step={step ?? 1}
-      value={draft}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => void commit()}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") void commit()
-      }}
-      aria-label={ariaLabel}
-      className={cn("h-8 w-24 text-right font-mono text-label tabular-nums", className)}
-    />
   )
 }
 

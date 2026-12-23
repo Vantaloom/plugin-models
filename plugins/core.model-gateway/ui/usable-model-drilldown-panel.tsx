@@ -15,6 +15,7 @@ import type {
 import { Button } from "@vantaloom/ui/components/button"
 import { CodeEditor } from "@vantaloom/ui/components/code-editor"
 import { Input } from "@vantaloom/ui/components/input"
+import { NumberInput } from "@vantaloom/ui/components/number-input"
 import { OptionSelect } from "@vantaloom/ui/components/option-select"
 import { toast } from "@vantaloom/ui/components/sonner"
 import { cn } from "@vantaloom/ui/lib/utils"
@@ -140,6 +141,10 @@ export function UsableModelDrillDownPanel({
       enableNativeImageGen: false,
       disableStreaming: false,
     })
+  }
+  /** 空着是 0。打的还不是合格的数时不存。 */
+  const changeTokens = (field: "contextWindow" | "maxOutputTokens" | "defaultThinkingBudget") => (value: number | null) => {
+    if (!Number.isNaN(value)) onDebouncedChange({ hasCustomOverrides: true, [field]: value ?? 0 })
   }
   const channelDialectName =
     dialects.find((d) => d.dialectId === channelDialectId)?.displayName || channelDialectId
@@ -351,30 +356,22 @@ export function UsableModelDrillDownPanel({
       <DrilldownRow>
         <span className="text-body text-foreground">{_t("detail.contextWindowLabel")}</span>
         <div className="flex items-center gap-3">
-          <Input
-            type="number"
+          <NumberInput
+            aria-label={_t("detail.contextWindowLabel")}
+            value={model.contextWindow || null}
             min={0}
-            value={model.contextWindow ? String(model.contextWindow) : ""}
-            onChange={(e) =>
-              onDebouncedChange({
-                hasCustomOverrides: true,
-                contextWindow: Math.max(0, Number(e.target.value) || 0),
-              })
-            }
-            className="h-8 w-36 font-mono text-label"
+            allowEmpty
+            onValueChange={changeTokens("contextWindow")}
+            className="w-36"
           />
           <span className="text-label text-muted-foreground">{_t("detail.maxOutputLabel")}</span>
-          <Input
-            type="number"
+          <NumberInput
+            aria-label={_t("detail.maxOutputLabel")}
+            value={model.maxOutputTokens || null}
             min={0}
-            value={model.maxOutputTokens ? String(model.maxOutputTokens) : ""}
-            onChange={(e) =>
-              onDebouncedChange({
-                hasCustomOverrides: true,
-                maxOutputTokens: Math.max(0, Number(e.target.value) || 0),
-              })
-            }
-            className="h-8 w-32 font-mono text-label"
+            allowEmpty
+            onValueChange={changeTokens("maxOutputTokens")}
+            className="w-32"
           />
         </div>
       </DrilldownRow>
@@ -491,21 +488,15 @@ export function UsableModelDrillDownPanel({
       ) : model.reasoningMode === "budget" ? (
         <DrilldownRow>
           <span className="text-body text-foreground">{_t("detail.defaultBudgetLabel")}</span>
-          <Input
-            type="number"
+          <NumberInput
+            aria-label={_t("detail.defaultBudgetLabel")}
+            value={model.defaultThinkingBudget || null}
             min={0}
             step={1024}
             placeholder="8192"
-            value={model.defaultThinkingBudget ? String(model.defaultThinkingBudget) : ""}
-            onChange={(e) => {
-              const raw = e.target.value.trim()
-              const parsed = raw === "" ? 0 : Math.max(0, Number(raw) || 0)
-              onDebouncedChange({
-                hasCustomOverrides: true,
-                defaultThinkingBudget: parsed,
-              })
-            }}
-            className="h-8 w-36 font-mono text-label"
+            allowEmpty
+            onValueChange={changeTokens("defaultThinkingBudget")}
+            className="w-36"
           />
         </DrilldownRow>
       ) : null}
