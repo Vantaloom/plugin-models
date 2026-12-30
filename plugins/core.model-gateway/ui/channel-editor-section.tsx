@@ -370,7 +370,7 @@ export function ChannelEditorSection({
             </DropdownMenu>
           </div>
         </ContextMenuTrigger>
-        <ContextMenuContent className={MENU_CONTENT_CLASS}>
+        <ContextMenuContent menuTarget={{ kind: "models.channel", id: channel.channelId }} className={MENU_CONTENT_CLASS}>
           <ContextMenuItem variant="destructive" onSelect={() => void handleDelete()}>
             <Trash2Icon />
             {_t("channel.delete")}
