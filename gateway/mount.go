@@ -8,7 +8,6 @@ import (
 	"vantaloom.dev/plugins/models/gateway/service"
 	"vantaloom.dev/proto/gen/vantaloom/plugins/model_gateway/v1/model_gatewayv1connect"
 	"vantaloom.dev/sdk/go/plugin"
-	"vantaloom.dev/sdk/go/transport"
 )
 
 // Mount starts core.model-gateway.
@@ -26,7 +25,7 @@ func Mount(env plugin.RuntimeEnv, scope *plugin.Scope, mux *http.ServeMux) error
 	})
 	svc.StartReactiveWatcher(scope)
 
-	path, h := model_gatewayv1connect.NewModelGatewayServiceHandler(svc, transport.DefaultHandlerOptions()...)
+	path, h := model_gatewayv1connect.NewModelGatewayServiceHandler(svc, env.HandlerOptions()...)
 	mux.Handle(path, h)
 	mux.HandleFunc("/v3/llm-proxy/", svc.ServeLLMProxyHTTP)
 	return nil
